@@ -427,8 +427,12 @@ def mark_paid(id):
     member = Member.query.get_or_404(id)
     if apply_payment(member, ist_today()):
         db.session.commit()
+        flash(f"{member.name} marked as paid.", "success")
     else:
         flash(f"{member.name} is already marked paid today.", "warning")
+    # Return to the page the admin clicked from (Pending page or Members page)
+    if request.args.get("next") == "pending":
+        return redirect("/pending_sms")
     return redirect("/members")
 
 
