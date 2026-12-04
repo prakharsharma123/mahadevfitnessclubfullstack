@@ -27,6 +27,8 @@
       <button class="btn btn-sm btn-outline" onclick="copyText('{{ m.phone }}', this)">Copy Phone</button>
       <button class="btn btn-sm btn-outline" onclick="copyText(`{{ m.wa_message }}`, this)">Copy Message</button>
       <a href="{{ url_for('send_sms', id=m.id) }}" target="_blank" class="btn btn-sm btn-primary">WhatsApp</a>
+      <a href="{{ url_for('mark_paid', id=m.id, next='pending') }}" class="btn btn-sm btn-primary"
+         onclick="return confirm('Mark {{ m.name|e }} as paid?');">Mark Paid</a>
     </div>
   </div>
   {% else %}
