@@ -354,7 +354,7 @@ def register(app, db, Member, Attendance, Announcement, require_login, PLAN_MONT
         for a, m in rows:
             t = a.checkin_time.replace(tzinfo=ZoneInfo("UTC")).astimezone(IST)
             entries.append({"name": m.name, "phone": m.phone, "time": t.strftime("%I:%M %p"), "id": m.id})
-        new_signups = Member.query.filter(Member.source == "self").order_by(Member.id.desc()).limit(20).all()
+        new_signups = Member.query.filter(Member.source == "self").order_by(Member.id.desc()).all()
         return render_template("admin_attendance.html", day=day.isoformat(), entries=entries,
                                prev_day=(day - timedelta(days=1)).isoformat(),
                                next_day=(day + timedelta(days=1)).isoformat(),
@@ -397,4 +397,3 @@ def register(app, db, Member, Attendance, Announcement, require_login, PLAN_MONT
             t = a.checkin_time.replace(tzinfo=ZoneInfo("UTC")).astimezone(IST)
             items.append({"id": a.id, "name": m.name, "time": t.strftime("%I:%M %p").lstrip("0")})
         return jsonify({"last": rows[-1][0].id if rows else after, "items": items})
-
