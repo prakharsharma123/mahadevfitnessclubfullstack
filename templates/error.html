@@ -14,9 +14,10 @@
 <div class="auth-wrap">
   <div class="auth-card" style="text-align:center">
     <div class="auth-logo">🏋️</div>
-    <div style="font-family:'Oswald',sans-serif;font-size:84px;font-weight:700;line-height:1;color:var(--accent)">{{ code }}</div>
+    <div style="font-family:'Oswald',sans-serif;font-size:{{ "44px" if expired else "84px" }};font-weight:700;line-height:1;color:var(--accent)">{{ code }}</div>
     <h1 class="auth-title" style="margin-top:8px">{{ title }}</h1>
     <p class="auth-sub">{{ message }}</p>
+    {% if refresh or expired %}<button type="button" class="btn btn-outline btn-block" style="margin-bottom:10px" onclick="location.reload()">Refresh Page</button>{% endif %}
     <a href="/" class="btn btn-primary btn-block">Go to Home Page</a>
   </div>
 </div>
