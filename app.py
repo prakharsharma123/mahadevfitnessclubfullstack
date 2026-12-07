@@ -681,6 +681,40 @@ def health():
     return jsonify({"status": "ok"}), 200
 
 
+# ---------------- CUSTOM ERROR PAGES ----------------
+from werkzeug.exceptions import HTTPException
+
+ERROR_TEXT = {
+    400: ("Bad Request", "Something was wrong with that request."),
+    403: ("Access Denied", "You do not have permission to open this page."),
+    404: ("Page Not Found", "The page you are looking for does not exist or has been moved."),
+    405: ("Not Allowed", "This action is not allowed on this page."),
+    500: ("Something Went Wrong", "Our server hit an unexpected problem. Please try again in a moment."),
+    502: ("Server Unavailable", "The server is not responding right now. Please try again shortly."),
+    503: ("Service Unavailable", "The service is temporarily down. Please try again shortly."),
+}
+
+
+def render_error(code):
+    title, message = ERROR_TEXT.get(code, ("Something Went Wrong", "An unexpected error occurred. Please try again."))
+    return render_template("error.html", code=code, title=title, message=message), code
+
+
+@app.errorhandler(HTTPException)
+def handle_http_error(e):
+    return render_error(e.code or 500)
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(e):
+    app.logger.exception("Unhandled error: %s", e)
+    try:
+        db.session.rollback()
+    except Exception:
+        pass
+    return render_error(500)
+
+
 import client_routes
 import payments
 payments.register(app, db, Member, Payment, require_login, PLAN_MONTHS, add_months, apply_payment)
