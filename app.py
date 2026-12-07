@@ -681,6 +681,72 @@ def health():
     return jsonify({"status": "ok"}), 200
 
 
+# ---------------- SESSION TIMEOUT (7 minutes idle) ----------------
+import time as _time
+
+SESSION_TIMEOUT_SECONDS = 7 * 60
+# Background polling must not keep a session alive on its own
+_POLL_SUFFIXES = ("/live/feed", "/payment/status", "/push/config")
+
+
+def _is_logged_in():
+    return "user" in session or "client_id" in session
+
+
+def _expire_session():
+    session.pop("user", None)
+    session.pop("client_id", None)
+    session.pop("last_active", None)
+    session.pop("next", None)
+
+
+@app.before_request
+def enforce_idle_timeout():
+    path = request.path
+    if path.startswith("/static/") or path == "/health" or path == "/session-expired":
+        return None
+    if not _is_logged_in():
+        return None
+    now = int(_time.time())
+    last = session.get("last_active")
+    if last is not None and now - last > SESSION_TIMEOUT_SECONDS:
+        _expire_session()
+        if path.endswith(_POLL_SUFFIXES) or path == "/session/ping":
+            return jsonify({"error": "session_expired"}), 401
+        return redirect("/session-expired")
+    # Real activity (not background polling) refreshes the timer
+    if not path.endswith(_POLL_SUFFIXES):
+        session["last_active"] = now
+    elif last is None:
+        session["last_active"] = now
+    return None
+
+
+@app.after_request
+def auth_hint_cookie(resp):
+    """Readable flag so the browser script knows whether to run the idle timer."""
+    if _is_logged_in():
+        resp.set_cookie("gym_auth", "1", samesite="Lax")
+    elif request.cookies.get("gym_auth"):
+        resp.delete_cookie("gym_auth")
+    return resp
+
+
+@app.route("/session/ping", methods=["POST"])
+def session_ping():
+    """Called by the page script while the user is active (before_request already refreshed the timer)."""
+    return jsonify({"ok": True})
+
+
+@app.route("/session-expired")
+def session_expired():
+    _expire_session()
+    return render_template("error.html", code="Session Expired", title="You were logged out",
+                           message="Your session expired after 7 minutes of inactivity. "
+                                   "Refresh the page or go to the home page and log in again.",
+                           expired=True), 401
+
+
 # ---------------- CUSTOM ERROR PAGES ----------------
 from werkzeug.exceptions import HTTPException
 
@@ -697,7 +763,7 @@ ERROR_TEXT = {
 
 def render_error(code):
     title, message = ERROR_TEXT.get(code, ("Something Went Wrong", "An unexpected error occurred. Please try again."))
-    return render_template("error.html", code=code, title=title, message=message), code
+    return render_template("error.html", code=code, title=title, message=message, refresh=(code >= 500)), code
 
 
 @app.errorhandler(HTTPException)
